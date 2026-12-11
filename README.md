@@ -1,8 +1,8 @@
-# KiranaNazar
+# VyaparDrishti
 
 **Stock & Sales Register for neighbourhood shops**
 
-KiranaNazar is a browser-based stock tracker designed around the daily workflow of a kirana shop. It helps record purchases and sales, see current inventory, check products nearing expiry, and calculate when an item may need a reorder.
+VyaparDrishti is a browser-based stock tracker designed around the daily workflow of a kirana shop. It helps record purchases and sales, see current inventory, check products nearing expiry, and calculate when an item may need a reorder.
 
 Built as a **functional frontend prototype** for the ANVESHAN 2026 ideathon.
 
