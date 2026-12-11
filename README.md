@@ -20,6 +20,8 @@ Visit http://localhost:5500
 
 ## What's inside
 
+- **Purchase Planner:** compare 3/7/14-day stock coverage, add a safety buffer and export an estimated supplier-order CSV. High-expiry-risk and almost-unsold products are held for review.
+
 - **Overview:** sales chart, stock investment, risk and reorder summary.
 - **Inventory:** add/edit products, search, filter and view margins.
 - **Sales register:** record a sale and automatically deduct stock.
