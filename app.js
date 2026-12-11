@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-const VERSION = 'kirananazar-demo-v1';
+const VERSION = 'vyapardrishti-demo-v1';
 const LEGACY_VERSION = 'stockwise-ai-demo-v1';
 const CATEGORIES = ['Dairy','Snacks','Staples','Beverages','Personal Care','Household','Other'];
 const NAV = {overview:'Overview',inventory:'Inventory',sales:'Sales',purchases:'Purchases',insights:'Stock Watch',reports:'Reports',settings:'Settings & Data'};
@@ -89,7 +89,7 @@ function seed() {
   ];
   return {products,transactions:tx,purchases,created:dt(),shop:'Sharma Kirana Store'};
 }
-function load(){try{const s=JSON.parse(localStorage.getItem(VERSION) || localStorage.getItem(LEGACY_VERSION));if(s&&Array.isArray(s.products)&&Array.isArray(s.transactions)&&Array.isArray(s.purchases))return s;}catch(e){}return seed();}
+function load(){try{const s=JSON.parse(localStorage.getItem(VERSION) || localStorage.getItem('kirananazar-demo-v1') || localStorage.getItem(LEGACY_VERSION));if(s&&Array.isArray(s.products)&&Array.isArray(s.transactions)&&Array.isArray(s.purchases))return s;}catch(e){}return seed();}
 let state=load();
 let ui={page:'overview',filter:'all',search:'',chartRange:'7',modal:null};
 let toastTimer;
@@ -180,7 +180,7 @@ function render(){
  document.querySelector('#page').innerHTML=({overview:renderOverview,inventory:renderInventory,sales:renderSales,purchases:renderPurchases,insights:renderInsights,reports:renderReports,settings:renderSettings}[ui.page]||renderOverview)();
  document.getElementById('breadcrumbPage').textContent=NAV[ui.page];
  document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.getAttribute('data-nav')===ui.page));
- document.title=`${NAV[ui.page]} | KiranaNazar`;
+ document.title=`${NAV[ui.page]} | VyaparDrishti`;
 }
 function navigate(page){if(!NAV[page])return;ui.page=page;ui.search='';ui.filter='all';ui.chartRange='7';closeMenu();render();window.scrollTo({top:0,behavior:'smooth'});}
 function closeMenu(){document.getElementById('sidebar').classList.remove('open');document.getElementById('mobileBackdrop').classList.remove('open');}
@@ -197,7 +197,7 @@ function modal(type,arg){ui.modal={type,arg};let title='',desc='',body='',submit
   const sale=type==='sale';title=sale?'Record a sale':'Record a purchase';desc=sale?'Deduct sold units from inventory.':'Increase stock after a supplier delivery.';submit=sale?'Save sale':'Save purchase';
   body=`<div class="field-grid">${selectField('Product *','productId',[{value:'',label:'Select a product'},...state.products.map(p=>({value:p.id,label:p.name+' ('+p.stock+' in stock)'}))],'','full')}${field('Quantity *','qty','number',1,'required min="1" step="1"')}${field(sale?'Selling price / unit (₹)':'Purchase cost / unit (₹)','unitPrice','number','','required min="0" step="0.01"')}${field('Date *','date','date',dt(),`required max="${dt()}"`,'full')}</div><div class="form-note" id="transactionHint">${sale?'Stock will decrease and recent-demand counters will increase.':'Stock will increase. The product purchase cost will be updated to the entered cost.'}</div>`;
  }else if(type==='about'){
-  title='About KiranaNazar';desc='A stock and sales notebook for local shops';submit='Close';body=`<p style="font-size:12px;line-height:1.8;color:#61748a;margin:0">KiranaNazar is a working frontend demo for small retail stores. It includes inventory management, sales/purchase records, live dashboards, explainable low-stock and expiry calculations, browser-local storage, CSV exports and responsive layouts.</p><div class="note" style="margin-top:14px">${icon('info')} This demonstration is not connected to a backend or trained machine-learning system. Sample transactions and forecasts should not be used for real purchasing decisions.</div>`;
+  title='About VyaparDrishti';desc='A stock and sales notebook for local shops';submit='Close';body=`<p style="font-size:12px;line-height:1.8;color:#61748a;margin:0">VyaparDrishti is a working frontend demo for small retail stores. It includes inventory management, sales/purchase records, live dashboards, explainable low-stock and expiry calculations, browser-local storage, CSV exports and responsive layouts.</p><div class="note" style="margin-top:14px">${icon('info')} This demonstration is not connected to a backend or trained machine-learning system. Sample transactions and forecasts should not be used for real purchasing decisions.</div>`;
  }else if(type==='reset'){
   title='Reset demo data?';desc='This action cannot be undone.';submit='Yes, reset everything';body='<p style="line-height:1.7;color:#596e84">Your product edits, sales and purchases saved on this device will be replaced with the original sample dataset.</p>';
  }
@@ -246,7 +246,7 @@ function onSubmit(event){event.preventDefault();const type=ui.modal?.type;if(!ty
  }
 }
 function downloadFile(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-function exportCsv(){const keys=['SKU','Product','Category','Stock','Purchase Cost','Selling Price','Expiry Date','Sold 7 Days','Sold 30 Days','Supplier Lead Days','Safety Stock','Demand Per Day','Reorder Point','Risk Units','Risk Value'];const values=state.products.map(p=>{const s=stats(p);return [p.sku,p.name,p.category,p.stock,p.cost,p.price,p.expiry,p.sold7,p.sold30,p.lead,p.safety,s.rate.toFixed(2),s.reorderPoint,s.expireUnits,s.expireValue];});const escapeCsv=x=>'"'+String(x??'').replaceAll('"','""')+'"';const csv=[keys,...values].map(r=>r.map(escapeCsv).join(',')).join('\r\n');downloadFile(`kirananazar-inventory-${dt()}.csv`, '\uFEFF'+csv,'text/csv;charset=utf-8');toast('Inventory CSV exported');}
+function exportCsv(){const keys=['SKU','Product','Category','Stock','Purchase Cost','Selling Price','Expiry Date','Sold 7 Days','Sold 30 Days','Supplier Lead Days','Safety Stock','Demand Per Day','Reorder Point','Risk Units','Risk Value'];const values=state.products.map(p=>{const s=stats(p);return [p.sku,p.name,p.category,p.stock,p.cost,p.price,p.expiry,p.sold7,p.sold30,p.lead,p.safety,s.rate.toFixed(2),s.reorderPoint,s.expireUnits,s.expireValue];});const escapeCsv=x=>'"'+String(x??'').replaceAll('"','""')+'"';const csv=[keys,...values].map(r=>r.map(escapeCsv).join(',')).join('\r\n');downloadFile(`vyapardrishti-inventory-${dt()}.csv`, '\uFEFF'+csv,'text/csv;charset=utf-8');toast('Inventory CSV exported');}
 function handleClick(e){
  const nav=e.target.closest('[data-nav]');if(nav){navigate(nav.dataset.nav);return;}
  const md=e.target.closest('[data-modal]');if(md){modal(md.dataset.modal);return;}
@@ -261,7 +261,7 @@ function handleClick(e){
  case 'show-about':modal('about');break;
  case 'confirm-reset':modal('reset');break;
  case 'export-csv':exportCsv();break;
- case 'export-json':downloadFile(`kirananazar-data-${dt()}.json`,JSON.stringify(state,null,2),'application/json');toast('Demo data backup exported');break;
+ case 'export-json':downloadFile(`vyapardrishti-data-${dt()}.json`,JSON.stringify(state,null,2),'application/json');toast('Demo data backup exported');break;
  }
 }
 function init(){
