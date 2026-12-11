@@ -1,9 +1,10 @@
 (() => {
 'use strict';
 
-const VERSION = 'stockwise-ai-demo-v1';
+const VERSION = 'kirananazar-demo-v1';
+const LEGACY_VERSION = 'stockwise-ai-demo-v1';
 const CATEGORIES = ['Dairy','Snacks','Staples','Beverages','Personal Care','Household','Other'];
-const NAV = {overview:'Overview',inventory:'Inventory',sales:'Sales',purchases:'Purchases',insights:'AI Insights',reports:'Reports',settings:'Settings & Data'};
+const NAV = {overview:'Overview',inventory:'Inventory',sales:'Sales',purchases:'Purchases',insights:'Stock Watch',reports:'Reports',settings:'Settings & Data'};
 const ICONS = {
  'layout-dashboard':'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
  package:'<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="M3 7v10l9 5 9-5V7M12 12v10"/>',
@@ -88,7 +89,7 @@ function seed() {
   ];
   return {products,transactions:tx,purchases,created:dt(),shop:'Sharma Kirana Store'};
 }
-function load(){try{const s=JSON.parse(localStorage.getItem(VERSION));if(s&&Array.isArray(s.products)&&Array.isArray(s.transactions)&&Array.isArray(s.purchases))return s;}catch(e){}return seed();}
+function load(){try{const s=JSON.parse(localStorage.getItem(VERSION) || localStorage.getItem(LEGACY_VERSION));if(s&&Array.isArray(s.products)&&Array.isArray(s.transactions)&&Array.isArray(s.purchases))return s;}catch(e){}return seed();}
 let state=load();
 let ui={page:'overview',filter:'all',search:'',chartRange:'7',modal:null};
 let toastTimer;
@@ -136,8 +137,8 @@ function tableProducts(list,limit){const rows=(limit?list.slice(0,limit):list);i
 function renderOverview(){
  const low=state.products.filter(p=>stats(p).low).length,expiry=state.products.filter(p=>stats(p).expireUnits>0).length,signals=insights(),sample=state.products.slice(0,6),range=Number(ui.chartRange),chart=dataForChart(range);
  const actions=`<button class="btn btn-secondary" data-modal="add-product">${icon('plus')} Add product</button><button class="btn btn-primary" data-modal="sale">${icon('shopping-bag')} Record sale</button>`;
- return `${pageHeading('GOOD TO SEE YOU','Your inventory, under control.','Welcome back! Here is what is happening in your store today.',actions)}
- <section class="hero"><div class="hero-content"><div class="hero-badge">${icon('sparkles')} INTELLIGENT STOCK MANAGEMENT</div><h2>Smarter stock. Better profits.</h2><p>Spot slow-moving products, predict expiry exposure and know exactly when to reorder — before it costs your shop.</p><div class="hero-actions"><button class="btn btn-primary" data-nav="insights">Explore AI insights ${icon('arrow')}</button><button class="btn btn-secondary" data-nav="inventory">View inventory</button></div></div><div class="hero-visual"><div class="hero-orbit"><div class="hero-core">${icon('bar-chart')}</div></div><div class="floating-chip one">${icon('trending-up')} Smarter orders</div><div class="floating-chip two"><strong>✓</strong> Risk detected early</div></div></section>
+ return `${pageHeading('SHOP SNAPSHOT','Today at your shop','Stock, sales and items that may need your attention.',actions)}
+ <section class="hero"><div class="hero-content"><div class="hero-badge">${icon('package')} A CLEARER VIEW OF YOUR STORE</div><h2>Know your shelves. Keep your stock moving.</h2><p>Track what sells, flag what might expire, and make the next purchase with more confidence.</p><div class="hero-actions"><button class="btn btn-primary" data-nav="insights">Explore stock checks ${icon('arrow')}</button><button class="btn btn-secondary" data-nav="inventory">View inventory</button></div></div><div class="hero-visual"><div class="shop-ledger"><div class="ledger-header"><span>THE SHOP NOTEBOOK</span><span>EXAMPLE</span></div><div class="ledger-row"><span>Milk / 500 ml</span><strong class="ledger-low">Order soon</strong></div><div class="ledger-row"><span>Marie biscuits</span><strong class="ledger-risk">Expiry check</strong></div><div class="ledger-row"><span>Sunflower oil</span><strong class="ledger-ok">In stock</strong></div><div class="ledger-end">A little clarity, every day.</div></div></div></section>
  <section class="metric-grid" aria-label="Key metrics">
  ${metric('Inventory investment',currency(totalStockValue()),`${num(state.products.length)} active products`,'wallet','blue')}
  ${metric('Sales today',currency(revenueInDays(1)),`${num(salesInDays(1).length)} transactions today`,'trending-up','green')}
@@ -164,8 +165,8 @@ function renderPurchases(){const items=state.purchases,amount=items.reduce((s,x)
  <div class="simple-grid" style="margin-bottom:19px"><div class="simple-stat"><span class="hint">Total purchase entries</span><strong>${num(items.length)}</strong><small>Orders in demo history</small></div><div class="simple-stat"><span class="hint">Units purchased</span><strong>${num(units)}</strong><small>Across all product categories</small></div><div class="simple-stat"><span class="hint">Total spend recorded</span><strong>${currency(amount)}</strong><small>Recorded inventory acquisitions</small></div></div>
  <section class="panel panel-pad"><div class="panel-head"><div><h2 class="panel-title">Purchase history</h2><p class="panel-caption">Restocks and supplier deliveries</p></div><button class="panel-link" data-modal="purchase">New purchase ${icon('plus')}</button></div>${ledgerRows('purchases')}</section>`;}
 function insightCard(s){const amount=s.type==='reorder'?`${num(s.impact)} units`:currency(s.impact),unit=s.type==='reorder'?'SUGGESTED ORDER':s.type==='expiry'?'ESTIMATED EXPOSURE':'CASH TIED UP';return `<article class="insight-card"><div class="insight-header"><div style="display:flex;align-items:center;gap:10px"><span class="signal-icon ${s.tone}">${icon(s.icon)}</span><h3>${escapeHtml(s.heading)}</h3></div>${pill(s.severity==='Critical'?'red':s.severity==='Attention'?'orange':'blue',s.severity)}</div><p>${escapeHtml(s.description)}</p><div class="reason"><strong>Why this alert?</strong><br/>${escapeHtml(s.reason)}</div><p style="color:#405e54;font-weight:700">${escapeHtml(s.action)}</p><div class="insight-footer"><div class="insight-dollar">${amount}<small>${unit}</small></div><button class="btn btn-secondary btn-sm" data-edit="${escapeHtml(s.product.id)}">View product ${icon('chevron')}</button></div></article>`;}
-function renderInsights(){const arr=insights(),expiry=arr.filter(x=>x.type==='expiry').reduce((s,x)=>s+x.impact,0),low=arr.filter(x=>x.type==='reorder').length,dead=arr.filter(x=>x.type==='dead').reduce((s,x)=>s+x.impact,0);return `${pageHeading('YOUR DECISION ENGINE','Smart recommendations','Simple, explainable estimates from product history, lead times and expiry dates.',`<button class="btn btn-secondary" data-nav="inventory">${icon('package')} Manage products</button>`)}
- <div class="insight-hero"><div><h3>Know what to act on before it costs you.</h3><p>Every alert explains its calculation. This prototype uses rules and sales-rate estimates — not a trained AI model.</p></div><span class="insight-bubble">${icon('sparkles')}</span></div>
+function renderInsights(){const arr=insights(),expiry=arr.filter(x=>x.type==='expiry').reduce((s,x)=>s+x.impact,0),low=arr.filter(x=>x.type==='reorder').length,dead=arr.filter(x=>x.type==='dead').reduce((s,x)=>s+x.impact,0);return `${pageHeading('STOCK CHECK','What needs attention?','Simple, explainable estimates from product history, lead times and expiry dates.',`<button class="btn btn-secondary" data-nav="inventory">${icon('package')} Manage products</button>`)}
+ <div class="insight-hero"><div><h3>Check the shelf before your next order.</h3><p>Every alert explains its calculation. These checks use sales-rate rules, not a trained forecasting model or a live backend.</p></div><span class="insight-bubble">${icon('sparkles')}</span></div>
  <section class="simple-grid" style="margin-bottom:20px"><div class="simple-stat"><span class="hint">Expiry cost exposure</span><strong>${currency(expiry)}</strong><small>Potential unsold stock at purchase cost</small></div><div class="simple-stat"><span class="hint">Reorder recommendations</span><strong>${num(low)}</strong><small>Products under reorder threshold</small></div><div class="simple-stat"><span class="hint">Dead-stock investment</span><strong>${currency(dead)}</strong><small>Products with nearly zero 30-day sales</small></div></section>
  <div class="insight-cards">${arr.map(insightCard).join('')||'<div class="panel panel-pad">All products look healthy. No recommendations right now.</div>'}</div>
  <div class="note">${icon('info')} <span><strong>Methodology:</strong> Daily demand = 65% × (last-7-day units ÷ 7) + 35% × (last-30-day units ÷ 30). Reorder point = daily demand × supplier lead days + safety units. Expiry exposure = unsold forecast units × purchase cost. Predictions are estimates, not guarantees. Days before expiry are treated as available sales days; expired items should not be sold.</span></div>`;}
@@ -179,7 +180,7 @@ function render(){
  document.querySelector('#page').innerHTML=({overview:renderOverview,inventory:renderInventory,sales:renderSales,purchases:renderPurchases,insights:renderInsights,reports:renderReports,settings:renderSettings}[ui.page]||renderOverview)();
  document.getElementById('breadcrumbPage').textContent=NAV[ui.page];
  document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.getAttribute('data-nav')===ui.page));
- document.title=`${NAV[ui.page]} | StockWise AI`;
+ document.title=`${NAV[ui.page]} | KiranaNazar`;
 }
 function navigate(page){if(!NAV[page])return;ui.page=page;ui.search='';ui.filter='all';ui.chartRange='7';closeMenu();render();window.scrollTo({top:0,behavior:'smooth'});}
 function closeMenu(){document.getElementById('sidebar').classList.remove('open');document.getElementById('mobileBackdrop').classList.remove('open');}
@@ -196,7 +197,7 @@ function modal(type,arg){ui.modal={type,arg};let title='',desc='',body='',submit
   const sale=type==='sale';title=sale?'Record a sale':'Record a purchase';desc=sale?'Deduct sold units from inventory.':'Increase stock after a supplier delivery.';submit=sale?'Save sale':'Save purchase';
   body=`<div class="field-grid">${selectField('Product *','productId',[{value:'',label:'Select a product'},...state.products.map(p=>({value:p.id,label:p.name+' ('+p.stock+' in stock)'}))],'','full')}${field('Quantity *','qty','number',1,'required min="1" step="1"')}${field(sale?'Selling price / unit (₹)':'Purchase cost / unit (₹)','unitPrice','number','','required min="0" step="0.01"')}${field('Date *','date','date',dt(),`required max="${dt()}"`,'full')}</div><div class="form-note" id="transactionHint">${sale?'Stock will decrease and recent-demand counters will increase.':'Stock will increase. The product purchase cost will be updated to the entered cost.'}</div>`;
  }else if(type==='about'){
-  title='About this prototype';desc='StockWise AI · ANVESHAN 2026';submit='Close';body=`<p style="font-size:12px;line-height:1.8;color:#61748a;margin:0">StockWise AI is a functional frontend prototype for small retail stores. It includes inventory management, sales/purchase records, live dashboards, explainable low-stock and expiry calculations, browser-local storage, CSV exports and responsive layouts.</p><div class="note" style="margin-top:14px">${icon('info')} This demonstration is not connected to a backend or trained machine-learning system. Sample transactions and forecasts should not be used for real purchasing decisions.</div>`;
+  title='About KiranaNazar';desc='A stock and sales notebook for local shops';submit='Close';body=`<p style="font-size:12px;line-height:1.8;color:#61748a;margin:0">KiranaNazar is a working frontend demo for small retail stores. It includes inventory management, sales/purchase records, live dashboards, explainable low-stock and expiry calculations, browser-local storage, CSV exports and responsive layouts.</p><div class="note" style="margin-top:14px">${icon('info')} This demonstration is not connected to a backend or trained machine-learning system. Sample transactions and forecasts should not be used for real purchasing decisions.</div>`;
  }else if(type==='reset'){
   title='Reset demo data?';desc='This action cannot be undone.';submit='Yes, reset everything';body='<p style="line-height:1.7;color:#596e84">Your product edits, sales and purchases saved on this device will be replaced with the original sample dataset.</p>';
  }
@@ -245,7 +246,7 @@ function onSubmit(event){event.preventDefault();const type=ui.modal?.type;if(!ty
  }
 }
 function downloadFile(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-function exportCsv(){const keys=['SKU','Product','Category','Stock','Purchase Cost','Selling Price','Expiry Date','Sold 7 Days','Sold 30 Days','Supplier Lead Days','Safety Stock','Demand Per Day','Reorder Point','Risk Units','Risk Value'];const values=state.products.map(p=>{const s=stats(p);return [p.sku,p.name,p.category,p.stock,p.cost,p.price,p.expiry,p.sold7,p.sold30,p.lead,p.safety,s.rate.toFixed(2),s.reorderPoint,s.expireUnits,s.expireValue];});const escapeCsv=x=>'"'+String(x??'').replaceAll('"','""')+'"';const csv=[keys,...values].map(r=>r.map(escapeCsv).join(',')).join('\r\n');downloadFile(`stockwise-inventory-${dt()}.csv`, '\uFEFF'+csv,'text/csv;charset=utf-8');toast('Inventory CSV exported');}
+function exportCsv(){const keys=['SKU','Product','Category','Stock','Purchase Cost','Selling Price','Expiry Date','Sold 7 Days','Sold 30 Days','Supplier Lead Days','Safety Stock','Demand Per Day','Reorder Point','Risk Units','Risk Value'];const values=state.products.map(p=>{const s=stats(p);return [p.sku,p.name,p.category,p.stock,p.cost,p.price,p.expiry,p.sold7,p.sold30,p.lead,p.safety,s.rate.toFixed(2),s.reorderPoint,s.expireUnits,s.expireValue];});const escapeCsv=x=>'"'+String(x??'').replaceAll('"','""')+'"';const csv=[keys,...values].map(r=>r.map(escapeCsv).join(',')).join('\r\n');downloadFile(`kirananazar-inventory-${dt()}.csv`, '\uFEFF'+csv,'text/csv;charset=utf-8');toast('Inventory CSV exported');}
 function handleClick(e){
  const nav=e.target.closest('[data-nav]');if(nav){navigate(nav.dataset.nav);return;}
  const md=e.target.closest('[data-modal]');if(md){modal(md.dataset.modal);return;}
@@ -260,7 +261,7 @@ function handleClick(e){
  case 'show-about':modal('about');break;
  case 'confirm-reset':modal('reset');break;
  case 'export-csv':exportCsv();break;
- case 'export-json':downloadFile(`stockwise-data-${dt()}.json`,JSON.stringify(state,null,2),'application/json');toast('Demo data backup exported');break;
+ case 'export-json':downloadFile(`kirananazar-data-${dt()}.json`,JSON.stringify(state,null,2),'application/json');toast('Demo data backup exported');break;
  }
 }
 function init(){
