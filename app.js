@@ -4,7 +4,7 @@
 const VERSION = 'vyapardrishti-demo-v1';
 const LEGACY_VERSION = 'stockwise-ai-demo-v1';
 const CATEGORIES = ['Dairy','Snacks','Staples','Beverages','Personal Care','Household','Other'];
-const NAV = {overview:'Overview',inventory:'Inventory',sales:'Sales',purchases:'Purchases',insights:'Stock Watch',reports:'Reports',settings:'Settings & Data'};
+const NAV = {overview:'Overview',inventory:'Inventory',sales:'Sales',purchases:'Purchases',insights:'Stock Watch',planner:'Purchase Planner',reports:'Reports',settings:'Settings & Data'};
 const ICONS = {
  'layout-dashboard':'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
  package:'<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="M3 7v10l9 5 9-5V7M12 12v10"/>',
@@ -91,7 +91,7 @@ function seed() {
 }
 function load(){try{const s=JSON.parse(localStorage.getItem(VERSION) || localStorage.getItem('kirananazar-demo-v1') || localStorage.getItem(LEGACY_VERSION));if(s&&Array.isArray(s.products)&&Array.isArray(s.transactions)&&Array.isArray(s.purchases))return s;}catch(e){}return seed();}
 let state=load();
-let ui={page:'overview',filter:'all',search:'',chartRange:'7',modal:null};
+let ui={page:'overview',filter:'all',search:'',chartRange:'7',modal:null,planDays:7,extraSafety:0};
 let toastTimer;
 function persist(){try{localStorage.setItem(VERSION,JSON.stringify(state));}catch(e){toast('Unable to save changes: storage is full',true);}}
 function stats(p){
@@ -138,7 +138,7 @@ function renderOverview(){
  const low=state.products.filter(p=>stats(p).low).length,expiry=state.products.filter(p=>stats(p).expireUnits>0).length,signals=insights(),sample=state.products.slice(0,6),range=Number(ui.chartRange),chart=dataForChart(range);
  const actions=`<button class="btn btn-secondary" data-modal="add-product">${icon('plus')} Add product</button><button class="btn btn-primary" data-modal="sale">${icon('shopping-bag')} Record sale</button>`;
  return `${pageHeading('SHOP SNAPSHOT','Today at your shop','Stock, sales and items that may need your attention.',actions)}
- <section class="hero"><div class="hero-content"><div class="hero-badge">${icon('package')} A CLEARER VIEW OF YOUR STORE</div><h2>Know your shelves. Keep your stock moving.</h2><p>Track what sells, flag what might expire, and make the next purchase with more confidence.</p><div class="hero-actions"><button class="btn btn-primary" data-nav="insights">Explore stock checks ${icon('arrow')}</button><button class="btn btn-secondary" data-nav="inventory">View inventory</button></div></div><div class="hero-visual"><div class="shop-ledger"><div class="ledger-header"><span>THE SHOP NOTEBOOK</span><span>EXAMPLE</span></div><div class="ledger-row"><span>Milk / 500 ml</span><strong class="ledger-low">Order soon</strong></div><div class="ledger-row"><span>Marie biscuits</span><strong class="ledger-risk">Expiry check</strong></div><div class="ledger-row"><span>Sunflower oil</span><strong class="ledger-ok">In stock</strong></div><div class="ledger-end">A little clarity, every day.</div></div></div></section>
+ <section class="hero"><div class="hero-content"><div class="hero-badge">${icon('package')} A CLEARER VIEW OF YOUR STORE</div><h2>Know your shelves. Keep your stock moving.</h2><p>Track what sells, flag what might expire, and make the next purchase with more confidence.</p><div class="hero-actions"><button class="btn btn-primary" data-nav="insights">Explore stock checks ${icon('arrow')}</button><button class="btn btn-secondary" data-nav="planner">Plan purchases</button></div></div><div class="hero-visual"><div class="shop-ledger"><div class="ledger-header"><span>THE SHOP NOTEBOOK</span><span>EXAMPLE</span></div><div class="ledger-row"><span>Milk / 500 ml</span><strong class="ledger-low">Order soon</strong></div><div class="ledger-row"><span>Marie biscuits</span><strong class="ledger-risk">Expiry check</strong></div><div class="ledger-row"><span>Sunflower oil</span><strong class="ledger-ok">In stock</strong></div><div class="ledger-end">A little clarity, every day.</div></div></div></section>
  <section class="metric-grid" aria-label="Key metrics">
  ${metric('Inventory investment',currency(totalStockValue()),`${num(state.products.length)} active products`,'wallet','blue')}
  ${metric('Sales today',currency(revenueInDays(1)),`${num(salesInDays(1).length)} transactions today`,'trending-up','green')}
@@ -170,6 +170,51 @@ function renderInsights(){const arr=insights(),expiry=arr.filter(x=>x.type==='ex
  <section class="simple-grid" style="margin-bottom:20px"><div class="simple-stat"><span class="hint">Expiry cost exposure</span><strong>${currency(expiry)}</strong><small>Potential unsold stock at purchase cost</small></div><div class="simple-stat"><span class="hint">Reorder recommendations</span><strong>${num(low)}</strong><small>Products under reorder threshold</small></div><div class="simple-stat"><span class="hint">Dead-stock investment</span><strong>${currency(dead)}</strong><small>Products with nearly zero 30-day sales</small></div></section>
  <div class="insight-cards">${arr.map(insightCard).join('')||'<div class="panel panel-pad">All products look healthy. No recommendations right now.</div>'}</div>
  <div class="note">${icon('info')} <span><strong>Methodology:</strong> Daily demand = 65% × (last-7-day units ÷ 7) + 35% × (last-30-day units ÷ 30). Reorder point = daily demand × supplier lead days + safety units. Expiry exposure = unsold forecast units × purchase cost. Predictions are estimates, not guarantees. Days before expiry are treated as available sales days; expired items should not be sold.</span></div>`;}
+
+function planRows(){
+ const days=ui.planDays,buffer=ui.extraSafety;
+ return state.products.map(p=>{
+  const s=stats(p);
+  const needsReview=s.days<0 || (Number.isFinite(s.days) && s.days<=Math.max(3,Number(p.lead)||0));
+  const stagnant=s.rate<=0.05 && p.stock>0;
+  const target=Math.ceil(s.rate*(Math.max(0,Number(p.lead)||0)+days)+(Number(p.safety)||0)+buffer);
+  const qty=needsReview||stagnant?0:Math.max(0,target-p.stock);
+  const flag=needsReview?'Review expiry':stagnant?'Slow-moving':qty>0?'Add to order':'Stock covered';
+  return {p,s,qty,flag,cost:qty*p.cost,target,needsReview,stagnant};
+ }).sort((a,b)=>b.qty-a.qty || a.p.name.localeCompare(b.p.name));
+}
+function exportPurchasePlan(){
+ const head=['SKU','Product','Stock Units','Demand Per Day','Supplier Lead Days','Target Stock','Recommended Order Units','Unit Cost INR','Planned Cost INR','Decision'];
+ const data=planRows().map(x=>[x.p.sku,x.p.name,x.p.stock,x.s.rate.toFixed(2),x.p.lead,x.target,x.qty,x.p.cost,x.cost,x.flag]);
+ const csv=[head,...data].map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
+ downloadFile('vyapardrishti-purchase-plan-'+dt()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
+ toast('Purchase plan exported');
+}
+function renderPlanner(){
+ const rows=planRows(),selected=rows.filter(r=>r.qty>0);
+ const totalUnits=selected.reduce((a,r)=>a+r.qty,0),totalCost=selected.reduce((a,r)=>a+r.cost,0);
+ const flagged=rows.filter(r=>r.needsReview||r.stagnant).length;
+ const dayButton=[3,7,14].map(d=>'<button class="'+(ui.planDays===d?'active':'')+'" data-plan-days="'+d+'">'+d+' days</button>').join('');
+ const bufferButton=[0,5,10].map(n=>'<button class="'+(ui.extraSafety===n?'active':'')+'" data-plan-buffer="'+n+'">+'+n+'</button>').join('');
+ return `${pageHeading('PURCHASE PLANNING','Plan your next stock order','Estimate purchase quantities and spend before contacting suppliers.',`<button class="btn btn-secondary" data-action="export-plan">${icon('download')} Download order list</button>`)} 
+ <section class="planner-intro"><div><div class="planner-kicker">PLANNING WORKSHEET</div><h2>Order the right amount, not just more stock.</h2><p>Use recent demand, supplier lead days and safety stock to prepare a rough purchase list.</p></div><div class="planner-stamp">STORE / WEEKLY CHECK</div></section>
+ <section class="planner-controls">
+ <div><div class="planner-label">Stock coverage after supplier delivery</div><div class="segmented">${dayButton}</div></div>
+ <div><div class="planner-label">Extra safety units per item</div><div class="segmented">${bufferButton}</div></div>
+ <div class="planner-method">These are transparent estimates. Products with expired/near-expiry stock or very low demand are held for manual review.</div>
+ </section>
+ <section class="planner-summary">
+ <div><span>Planned purchase cost</span><strong>${currency(totalCost)}</strong><small>At current unit purchase cost</small></div>
+ <div><span>Units to order</span><strong>${num(totalUnits)}</strong><small>Across ${num(selected.length)} products</small></div>
+ <div><span>Items to review</span><strong>${num(flagged)}</strong><small>Expiry or slow-moving inventory</small></div>
+ </section>
+ <section class="panel planner-table"><div class="panel-head"><div><h2 class="panel-title">Suggested purchase list</h2><p class="panel-caption">Sorted by recommended quantity. A plan, not an automatic order.</p></div><button class="btn btn-secondary btn-sm" data-modal="purchase">${icon('plus')} Record delivery</button></div>
+ <div class="table-wrap"><table class="data-table"><thead><tr><th>PRODUCT</th><th>STOCK</th><th>EST. / DAY</th><th>TO ORDER</th><th>EST. COST</th><th>DECISION</th></tr></thead><tbody>${rows.map(r=>`<tr><td><div class="product-cell">${avatar(r.p)}<div><strong>${escapeHtml(r.p.name)}</strong><span class="sub">${escapeHtml(r.p.sku)} · Lead ${num(r.p.lead)} days</span></div></div></td><td>${num(r.p.stock)}</td><td>${r.s.rate.toFixed(1)}</td><td><strong class="${r.qty?'planner-qty':''}">${r.qty?num(r.qty)+' units':'—'}</strong></td><td>${r.qty?currency(r.cost):'—'}</td><td><span class="planner-flag ${r.qty?'order':r.needsReview?'review':r.stagnant?'slow':'covered'}">${escapeHtml(r.flag)}</span></td></tr>`).join('')}</tbody></table></div>
+ </section>
+ <div class="planner-note"><strong>How it works:</strong> Target stock = demand per day × (supplier lead days + selected coverage days) + safety stock + optional buffer. Recommended quantity = max(0, target − current stock). Review flagged products before ordering.</div>
+ `;
+}
+
 function renderReports(){const seven=salesInDays(7),total=seven.reduce((s,x)=>s+x.total,0),profit=total-totalCostInDays(7);const margin=total>0?profit/total*100:0;const byProduct={};seven.forEach(x=>{if(!byProduct[x.productId])byProduct[x.productId]={name:x.name,qty:0,revenue:0};byProduct[x.productId].qty+=x.qty;byProduct[x.productId].revenue+=x.total;});const top=Object.values(byProduct).sort((a,b)=>b.revenue-a.revenue).slice(0,6),days=dataForChart(7),max=Math.max(...days.map(x=>x.total),1);const cats={};state.products.forEach(p=>cats[p.category]=(cats[p.category]||0)+p.cost*p.stock);const topCat=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,6),maxCat=Math.max(...topCat.map(x=>x[1]),1);return `${pageHeading('SHOP PERFORMANCE','Reports & analytics','Simple numbers that explain where your stock and profits are going.',`<button class="btn btn-secondary" data-action="export-csv">${icon('download')} Export inventory CSV</button>`)}
  <section class="simple-grid" style="margin-bottom:20px"><div class="simple-stat"><span class="hint">7-day revenue</span><strong>${currency(total)}</strong><small>Recorded sales</small></div><div class="simple-stat"><span class="hint">7-day gross profit</span><strong>${currency(profit)}</strong><small>Before expenses, tax or wastage</small></div><div class="simple-stat"><span class="hint">Gross profit margin</span><strong>${margin.toFixed(1)}%</strong><small>On 7-day sales</small></div></section>
  <div class="split-panels"><section class="panel panel-pad"><div class="panel-head"><div><h2 class="panel-title">Daily revenue</h2><p class="panel-caption">Last seven days</p></div></div><div class="report-legend"><span><span class="legend-dot"></span> Sales amount (₹)</span></div><div class="report-bar-grid">${days.map(d=>`<div class="report-col"><div class="report-bar" style="height:${Math.max(3,d.total/max*145)}px" title="${escapeHtml(d.label)}: ${currency(d.total)}"></div><label>${escapeHtml(d.label)}</label></div>`).join('')}</div><div style="height:26px"></div></section>
@@ -177,7 +222,7 @@ function renderReports(){const seven=salesInDays(7),total=seven.reduce((s,x)=>s+
  <section class="panel panel-pad"><div class="panel-head"><div><h2 class="panel-title">Top-selling products</h2><p class="panel-caption">Ranked by revenue in the last 7 days</p></div></div>${top.map((x,i)=>`<div class="list-row"><div class="product-avatar" style="background:#edf7f3;color:#0da584">${i+1}</div><div><div class="list-row-title">${escapeHtml(x.name)}</div><div class="list-row-sub">${num(x.qty)} units sold</div></div><div class="list-row-right"><strong>${currency(x.revenue)}</strong><small>Revenue</small></div></div>`).join('')||'<div class="signal-empty">No sales recorded</div>'}</section>`;}
 function renderSettings(){return `${pageHeading('DEMO SETTINGS','Your workspace & data','Manage the local prototype data and learn what is included.')}<section class="panel panel-pad"><div class="panel-head"><div><h2 class="panel-title">Workspace information</h2><p class="panel-caption">This is a local demonstration, not a connected business account</p></div></div><div class="settings-row"><div><strong>Store name</strong><p>${escapeHtml(state.shop)}</p></div>${pill('green','Demo store')}</div><div class="settings-row"><div><strong>Data persistence</strong><p>Your changes are stored only in this browser using localStorage.</p></div>${pill('blue','This device')}</div><div class="settings-row"><div><strong>Export inventory</strong><p>Download a CSV with current stock, pricing, expiry, and forecast metrics.</p></div><button class="btn btn-secondary btn-sm" data-action="export-csv">${icon('download')} Export CSV</button></div><div class="settings-row"><div><strong>Backup all demo data</strong><p>Download product, sales and purchase entries as a JSON file.</p></div><button class="btn btn-secondary btn-sm" data-action="export-json">${icon('download')} Backup JSON</button></div><div class="settings-row"><div><strong>Reset demo</strong><p>Restore the original sample dataset. This deletes changes in this browser.</p></div><button class="btn btn-danger btn-sm" data-action="confirm-reset">${icon('reset')} Reset demo</button></div></section><section class="panel panel-pad" style="margin-top:18px"><div class="panel-head"><div><h2 class="panel-title">What is included</h2><p class="panel-caption">Prototype scope and technical limitations</p></div></div><div class="method-grid"><div class="method-item"><div class="method-num">01 / DONE</div><strong>Inventory & transactions</strong><p>Record products, edit quantities, and log sales and purchases using local data.</p></div><div class="method-item"><div class="method-num">02 / DEMO</div><strong>Forecasting rules</strong><p>Weighted demand averages and expiry/reorder heuristics, fully explained to the user.</p></div><div class="method-item"><div class="method-num">03 / NEXT</div><strong>Production integrations</strong><p>Backend API, MongoDB, authentication, supplier integration and evaluated ML models are future work.</p></div></div></section>`;}
 function render(){
- document.querySelector('#page').innerHTML=({overview:renderOverview,inventory:renderInventory,sales:renderSales,purchases:renderPurchases,insights:renderInsights,reports:renderReports,settings:renderSettings}[ui.page]||renderOverview)();
+ document.querySelector('#page').innerHTML=({overview:renderOverview,inventory:renderInventory,sales:renderSales,purchases:renderPurchases,insights:renderInsights,planner:renderPlanner,reports:renderReports,settings:renderSettings}[ui.page]||renderOverview)();
  document.getElementById('breadcrumbPage').textContent=NAV[ui.page];
  document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.getAttribute('data-nav')===ui.page));
  document.title=`${NAV[ui.page]} | VyaparDrishti`;
@@ -253,6 +298,8 @@ function handleClick(e){
  const edit=e.target.closest('[data-edit]');if(edit){modal('edit-product',edit.dataset.edit);return;}
  const filter=e.target.closest('[data-filter]');if(filter){ui.filter=filter.dataset.filter;render();return;}
  const range=e.target.closest('[data-range]');if(range){ui.chartRange=range.dataset.range;render();return;}
+ const horizon=e.target.closest('[data-plan-days]');if(horizon){ui.planDays=Number(horizon.dataset.planDays);render();return;}
+ const buffer=e.target.closest('[data-plan-buffer]');if(buffer){ui.extraSafety=Number(buffer.dataset.planBuffer);render();return;}
  const act=e.target.closest('[data-action]');if(!act)return;
  switch(act.dataset.action){
  case 'toggle-menu':document.getElementById('sidebar').classList.contains('open')?closeMenu():openMenu();break;
@@ -261,6 +308,7 @@ function handleClick(e){
  case 'show-about':modal('about');break;
  case 'confirm-reset':modal('reset');break;
  case 'export-csv':exportCsv();break;
+ case 'export-plan':exportPurchasePlan();break;
  case 'export-json':downloadFile(`vyapardrishti-data-${dt()}.json`,JSON.stringify(state,null,2),'application/json');toast('Demo data backup exported');break;
  }
 }
